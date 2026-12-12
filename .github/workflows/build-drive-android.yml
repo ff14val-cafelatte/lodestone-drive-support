@@ -65,8 +65,8 @@ jobs:
               applicationId 'jp.ldtest.drive'
               minSdk 23
               targetSdk 34
-              versionCode 3
-              versionName '0.1.2'
+              versionCode 5
+              versionName '0.1.4'
             }
           }
           GRADLE
@@ -82,10 +82,10 @@ jobs:
           XML
           cat > app/src/main/res/drawable/drive_icon.xml <<'XML'
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-          <path android:fillColor="#426C91" android:pathData="M0,0h48v48h-48z"/>
+          <path android:fillColor="#A64970" android:pathData="M0,0h48v48h-48z"/>
           <path android:fillColor="#FFFFFF" android:pathData="M7,12h34v25h-34z"/>
-          <path android:fillColor="#397F72" android:pathData="M10,33l9,-12l7,8l5,-6l7,10z"/>
-          <path android:fillColor="#E4B648" android:pathData="M33,16a3,3 0,1 0,0 6a3,3 0,1 0,0 -6"/>
+          <path android:fillColor="#D882A5" android:pathData="M10,33l9,-12l7,8l5,-6l7,10z"/>
+          <path android:fillColor="#F0B9CE" android:pathData="M33,16a3,3 0,1 0,0 6a3,3 0,1 0,0 -6"/>
           </vector>
           XML
           cat > app/src/main/java/jp/ldtest/drive/MainActivity.java <<'JAVA'
@@ -97,6 +97,7 @@ jobs:
           import android.net.Uri;
           import android.view.*;
           import android.graphics.Color;
+          import android.graphics.drawable.GradientDrawable;
           import java.io.*;
           import java.nio.charset.StandardCharsets;
           import org.json.*;
@@ -116,7 +117,7 @@ jobs:
             boolean drivePage(String s){if(s==null)return false; Uri u=Uri.parse(s);String p=u.getPath();return secure(u)&&"ff14val-cafelatte.github.io".equals(u.getHost())&&( "/lodestone-drive-support/".equals(p)||"/lodestone-drive-support/index.html".equals(p));}
             boolean imagePage(String s){if(s==null)return false;Uri u=Uri.parse(s);return secure(u)&&"jp.finalfantasyxiv.com".equals(u.getHost())&&("/lodestone/my/image/".equals(u.getPath())||"/lodestone/my/image".equals(u.getPath()));}
             boolean lodeAllowed(String s){if(s==null)return false;Uri u=Uri.parse(s);String h=u.getHost();return secure(u)&&("jp.finalfantasyxiv.com".equals(h)||"secure.square-enix.com".equals(h)||"login.square-enix.com".equals(h)||"login.finalfantasyxiv.com".equals(h));}
-            void show(boolean b){onLode=b;drive.setVisibility(b?View.GONE:View.VISIBLE);lode.setVisibility(b?View.VISIBLE:View.GONE);dTab.setEnabled(b);lTab.setEnabled(!b);}
+            void show(boolean b){onLode=b;drive.setVisibility(b?View.GONE:View.VISIBLE);lode.setVisibility(b?View.VISIBLE:View.GONE);dTab.setEnabled(b);lTab.setEnabled(!b);paintTab(dTab,!b);paintTab(lTab,b);}
             void openLode(){show(true);if(lode.getUrl()==null)lode.loadUrl(LODE);}
             public final class ReturnBridge {
               @JavascriptInterface public void showDrive(){runOnUiThread(()->{if(onLode&&imagePage(lode.getUrl()))show(false);});}
@@ -153,18 +154,20 @@ jobs:
               @Override public void onPageStarted(WebView v,String s,android.graphics.Bitmap b){if(!(v==drive?drivePage(s):lodeAllowed(s))){v.stopLoading();route(v,s);}}
               @Override public void onPageFinished(WebView v,String s){
                 if(v==drive&&drivePage(s)){
-                  v.evaluateJavascript("(()=>{if(location.origin!=='https://ff14val-cafelatte.github.io'||!/^\\/lodestone-drive-support\\/(index\\.html)?$/.test(location.pathname))return;const a=document.querySelector('a[href=\"./setup.html\"]');if(a&&a.parentElement)a.parentElement.hidden=true;const p=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('一括登録：'));if(p)p.textContent='一括登録：画像を選択してロドストに画像を渡す → 一括参照開始 → アップロード。ブックマーク登録は不要です。';const b=document.getElementById('lodestone');if(b)b.onclick=()=>location.assign('https://jp.finalfantasyxiv.com/lodestone/my/image/');const r=document.getElementById('reset');if(r)r.textContent='解除';let style=document.getElementById('ld-drive-android-style');if(!style){style=document.createElement('style');style.id='ld-drive-android-style';document.head.append(style);}style.textContent='#actions{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;align-items:center!important;gap:6px!important;padding:6px 8px!important;box-sizing:border-box!important;text-align:center!important}#actions #selected{font-size:12px!important;white-space:nowrap!important}#actions button{width:auto!important;min-width:0!important;margin:0!important;padding:8px 5px!important;font-size:13px!important;line-height:1.25!important;min-height:36px!important}#actions #transfer{font-weight:600!important}#actions #copy,#actions #lodestone,#urls{display:none!important}#actions .actionrow{display:contents!important}body{padding-bottom:72px!important}@media(max-width:300px){#actions{grid-template-columns:1fr auto!important}#actions #selected{grid-column:1/-1}}';})()",null);
+                  v.evaluateJavascript("(()=>{if(location.origin!=='https://ff14val-cafelatte.github.io'||!/^\\/lodestone-drive-support\\/(index\\.html)?$/.test(location.pathname))return;const a=document.querySelector('a[href=\"./setup.html\"]');if(a&&a.parentElement)a.parentElement.hidden=true;const p=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('一括登録：'));if(p)p.textContent='一括登録：画像を選択してロドストに画像を渡す → 一括参照開始 → アップロード。ブックマーク登録は不要です。';const b=document.getElementById('lodestone');if(b)b.onclick=()=>location.assign('https://jp.finalfantasyxiv.com/lodestone/my/image/');const r=document.getElementById('reset');if(r)r.textContent='解除';const h=document.querySelector('h2');if(h)h.textContent='Googleドライブ画像一覧';const ver=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('検証版 '));if(ver)ver.hidden=true;let style=document.getElementById('ld-drive-android-style');if(!style){style=document.createElement('style');style.id='ld-drive-android-style';document.head.append(style);}style.textContent='html{background:#fff5f8;color:#492d3a}body{margin:10px auto 0!important;padding-left:12px!important;padding-right:12px!important;font-size:14px!important}h2{font-size:18px;margin:8px 0 12px;color:#77334e}p{margin:8px 0;line-height:1.45}details{background:#fff;border:1px solid #e9c5d4!important;border-radius:12px!important;margin:8px 0;padding:10px!important}summary{font-weight:650;color:#77334e}label{color:#63384a;font-weight:600}button,input,select,textarea{border:1px solid #dcb4c5;border-radius:8px;background:#fff;color:#492d3a}input,select{font-size:16px!important}button{font-weight:600;background:#fce4ed;color:#77334e}button:disabled{background:#efe3e8!important;color:#846c77!important;border-color:#e0d2d8!important;opacity:1}#go,#actions #transfer{background:#a64970;color:#fff;border-color:#a64970}#deleteFolder{background:#fff;color:#77334e}#list{gap:8px!important}article{position:relative;background:#fff;border-color:#eed5df!important;padding:5px!important;border-radius:10px!important}article img{display:block;border-radius:6px;background:#fbf2f6}article div{font-size:12px;line-height:1.3;margin-top:4px}article.selected{border-color:#a64970!important;background:#fce4ed!important;box-shadow:inset 0 0 0 1px #a64970}article.selected div{font-weight:650;color:#77334e}#status{font-size:12px;color:#63384a}#actions{background:#fff5f8!important;border-top:1px solid #e6c2d0;box-shadow:0 -2px 10px #77334e15!important}#actions #selected{color:#77334e;font-weight:650}#actions #reset{background:#fff;border-color:#dcb4c5}#actions{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;align-items:center!important;gap:6px!important;padding:6px 8px!important;box-sizing:border-box!important;text-align:center!important}#actions #selected{font-size:12px!important;white-space:nowrap!important}#actions button{width:auto!important;min-width:0!important;margin:0!important;padding:8px 5px!important;font-size:13px!important;line-height:1.25!important;min-height:36px!important}#actions #transfer{font-weight:600!important}#actions #copy,#actions #lodestone,#urls{display:none!important}#actions .actionrow{display:contents!important}body{padding-bottom:72px!important}@media(max-width:300px){#actions{grid-template-columns:1fr auto!important}#actions #selected{grid-column:1/-1}}';})()",null);
                 }else if(v==lode&&imagePage(s))inject();
               }
               @Override public void onReceivedSslError(WebView v,SslErrorHandler h,android.net.http.SslError e){h.cancel();msg("安全な接続を確認できませんでした");}
             }
             WebView create(){WebView w=new WebView(this);WebSettings s=w.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setSupportMultipleWindows(false);w.setWebViewClient(new Client());w.setWebChromeClient(new WebChromeClient());CookieManager.getInstance().setAcceptCookie(true);return w;}
-            Button button(String title){Button b=new Button(this);b.setText(title);b.setAllCaps(false);b.setTextSize(13);return b;}
+            GradientDrawable tabBg(int fill,int border){GradientDrawable g=new GradientDrawable();g.setColor(fill);g.setCornerRadius(dp(9));g.setStroke(dp(1),border);return g;}
+            void paintTab(Button b,boolean active){b.setBackground(tabBg(active?0xffa64970:0xfffff8fb,active?0xffa64970:0xffe6c2d0));b.setTextColor(active?Color.WHITE:0xff77334e);b.setTypeface(null,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);}
+            Button button(String title){Button b=new Button(this);b.setText(title);b.setAllCaps(false);b.setTextSize(13);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(dp(6),0,dp(6),0);b.setStateListAnimator(null);b.setElevation(0);return b;}
             @Override public void onCreate(Bundle state){super.onCreate(state);
               try(InputStream in=getAssets().open("drive-register.js");ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);script=new String(out.toByteArray(),StandardCharsets.UTF_8);}catch(Exception e){msg("一括参照コードを読み込めませんでした");}
-              LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(Color.WHITE);
-              TextView title=new TextView(this);title.setText("ロドスト画像サポート Drive版 0.1.2");title.setTextSize(14);title.setTextColor(Color.WHITE);title.setBackgroundColor(0xff426c91);title.setPadding(dp(12),dp(8),dp(8),dp(8));root.addView(title);
-              LinearLayout row=new LinearLayout(this);dTab=button("Googleドライブ");lTab=button("ロドスト");row.addView(dTab,new LinearLayout.LayoutParams(0,dp(40),1));row.addView(lTab,new LinearLayout.LayoutParams(0,dp(40),1));root.addView(row);
+              LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xfffff5f8);getWindow().setStatusBarColor(0xff8e3b5e);getWindow().setNavigationBarColor(0xfffff5f8);if(Build.VERSION.SDK_INT>=26)getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);else getWindow().setNavigationBarColor(0xff8e3b5e);
+              TextView title=new TextView(this);title.setText("ロドスト画像サポート Drive版 0.1.4");title.setTextSize(14);title.setTextColor(Color.WHITE);title.setBackgroundColor(0xffa64970);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(12),dp(8),dp(8),dp(8));root.addView(title);
+              LinearLayout row=new LinearLayout(this);row.setPadding(dp(8),dp(5),dp(8),dp(5));dTab=button("Googleドライブ");lTab=button("ロドスト");LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(36),1);left.setMarginEnd(dp(6));row.addView(dTab,left);row.addView(lTab,new LinearLayout.LayoutParams(0,dp(36),1));root.addView(row);
               FrameLayout frame=new FrameLayout(this);drive=create();lode=create();lode.addJavascriptInterface(new ReturnBridge(),"DriveTabReturn");lode.getSettings().setSupportZoom(true);lode.getSettings().setBuiltInZoomControls(true);lode.getSettings().setDisplayZoomControls(false);lode.getSettings().setUseWideViewPort(true);lode.getSettings().setLoadWithOverviewMode(true);frame.addView(drive,new FrameLayout.LayoutParams(-1,-1));frame.addView(lode,new FrameLayout.LayoutParams(-1,-1));root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
               dTab.setOnClickListener(v->show(false));lTab.setOnClickListener(v->openLode());show(false);drive.loadUrl(DRIVE);
             }
@@ -180,16 +183,16 @@ jobs:
           let urls=[];let returning=false;
           try{if(location.hash.startsWith(prefix)){if(location.hash.length>18000)throw Error();urls=JSON.parse(decodeURIComponent(location.hash.slice(prefix.length)));if(!Array.isArray(urls)||urls.length<1||urls.length>10||!urls.every(u=>typeof u==='string'&&/^https:\/\/lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]{10,150}=s0#\.jpg$/.test(u)))throw Error();urls=[...new Set(urls)];try{sessionStorage.setItem(flag,'1')}catch{}returning=true;history.replaceState(history.state,'',location.pathname+location.search);}else{try{returning=sessionStorage.getItem(flag)==='1'}catch{}}}catch{alert('転送データが不正です。ツールから画像を選び直してください。');return;}
           if(!returning){alert('Googleドライブ版で画像を選択してから起動してください。');return;}
-          const p=document.createElement('div');p.id=panelId;p.style.cssText='position:fixed;right:8px;bottom:8px;z-index:2147483647;background:#fff;color:#222;border:2px solid #42856d;border-radius:10px;padding:10px;box-shadow:0 2px 12px #0004;width:270px;max-width:calc(100vw - 16px);box-sizing:border-box;font:14px system-ui;max-height:45vh;overflow:auto';
+          const p=document.createElement('div');p.id=panelId;p.style.cssText='position:fixed;right:8px;bottom:8px;z-index:2147483647;background:#fff5f8;color:#492d3a;border:2px solid #a64970;border-radius:10px;padding:10px;box-shadow:0 2px 12px #0004;width:270px;max-width:calc(100vw - 16px);box-sizing:border-box;font:14px system-ui;max-height:45vh;overflow:auto';
           const title=document.createElement('strong');title.textContent='Googleドライブ画像登録';const m=document.createElement('div');m.style.cssText='margin:8px 0;overflow-wrap:anywhere';m.textContent=urls.length?urls.length+'枚を受信しました。':'アップロード完了後、ツールへ戻れます。';p.append(title,m);
           let busy=false,active=true;const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-          const btn=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.cssText='display:block;width:100%;box-sizing:border-box;margin:5px 0;padding:8px;font:14px system-ui;color:#222;background:#f5faf7;border:1px solid #42856d;border-radius:6px';b.addEventListener('click',fn);p.append(b);return b};
+          const btn=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.cssText='display:block;width:100%;box-sizing:border-box;margin:5px 0;padding:8px;font:14px system-ui;color:#77334e;background:#fce4ed;border:1px solid #dcb4c5;border-radius:6px';b.addEventListener('click',fn);p.append(b);return b};
           const shown=n=>!!(n&&n.isConnected&&n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden'&&getComputedStyle(n).display!=='none');
           const f=()=>document.getElementById('external_file_uri'),b=()=>document.getElementById('external_file_select'),ready=()=>shown(f())&&shown(b());
           const exact=s=>{const out=new Set();for(const n of document.querySelectorAll('button,a,input,[role=button],span,div,label')){if(p.contains(n)||!shown(n)||(n.value||n.textContent||'').trim()!==s)continue;const c=n.closest('button,a,input,[role=button]')||n;if(!shown(c)||c.disabled||c.getAttribute('aria-disabled')==='true'||getComputedStyle(c).pointerEvents==='none')continue;out.add(c);}return [...out].filter(n=>![...out].some(x=>x!==n&&n.contains(x)));};
           async function openExternal(){let stage=0;for(let i=0;i<50&&active;i++){if(ready())return true;const x=exact('外部画像を参照'),u=exact('アップロード');if(stage<2&&x.length===1){x[0].click();stage=2;}else if(stage===0&&x.length===0&&u.length===1){u[0].click();stage=1;}await sleep(200);}return ready();}
           let attempted=false;
-          const start=btn('一括参照開始',async()=>{if(busy||attempted||!urls.length)return;busy=true;start.disabled=true;let n=0;try{if(!await openExternal()){m.textContent='外部画像を参照を手動で開いてから再試行してください。';return;}if(!confirm('登録候補が空であることを確認してください。'+urls.length+'枚を参照しますか？'))return;attempted=true;for(const u of urls){if(!active)break;const e=f(),c=b();if(!ready()||e.disabled||c.disabled||e.value!=='')throw Error('入力欄が空でないか操作できません。');e.value=u;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));c.click();n++;m.textContent=n+'/'+urls.length+'件 参照操作済み';await sleep(1500);if(!f()||f().value!=='')throw Error('入力欄がクリアされませんでした。');}m.textContent='参照操作完了。候補を確認してアップロードしてください。';}catch(e){m.textContent='停止：'+n+'件操作済み。'+e.message+' 候補を確認してください。';}finally{busy=false;start.disabled=attempted;}});start.hidden=!urls.length;
+          const start=btn('一括参照開始',async()=>{if(busy||attempted||!urls.length)return;busy=true;start.disabled=true;let n=0;try{if(!await openExternal()){m.textContent='外部画像を参照を手動で開いてから再試行してください。';return;}if(!confirm('登録候補が空であることを確認してください。'+urls.length+'枚を参照しますか？'))return;attempted=true;for(const u of urls){if(!active)break;const e=f(),c=b();if(!ready()||e.disabled||c.disabled||e.value!=='')throw Error('入力欄が空でないか操作できません。');e.value=u;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));c.click();n++;m.textContent=n+'/'+urls.length+'件 参照操作済み';await sleep(1500);if(!f()||f().value!=='')throw Error('入力欄がクリアされませんでした。');}m.textContent='参照操作完了。候補を確認してアップロードしてください。';}catch(e){m.textContent='停止：'+n+'件操作済み。'+e.message+' 候補を確認してください。';}finally{busy=false;start.disabled=attempted;}});start.hidden=!urls.length;start.style.background='#a64970';start.style.color='#fff';start.style.borderColor='#a64970';
           const back=btn('Googleドライブ版に戻る',()=>{if(busy)return;if(!confirm('アップロードが完了しましたか？ ツールへ戻ります。'))return;try{sessionStorage.removeItem(flag)}catch{}if(window.DriveTabReturn&&typeof window.DriveTabReturn.showDrive==='function'){active=false;observer.disconnect();p.remove();window.DriveTabReturn.showDrive();}else{location.assign(returnUrl);}});
           btn('閉じる',()=>{if(busy)return;active=false;observer.disconnect();p.remove();});
           document.body.append(p);const observer=new MutationObserver(()=>{if(active&&document.body&&!p.isConnected)document.body.append(p);});observer.observe(document.documentElement,{childList:true,subtree:true});
@@ -201,8 +204,8 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
           gradle --no-daemon :app:assembleRelease
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
-          cp app/build/outputs/apk/release/app-release.apk drive-android-v0.1.2.apk
+          cp app/build/outputs/apk/release/app-release.apk drive-android-v0.1.4.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: drive-android-v0.1.2
-          path: drive-android-v0.1.2.apk
+          name: drive-android-v0.1.4
+          path: drive-android-v0.1.4.apk
