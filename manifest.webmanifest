@@ -1,0 +1,24 @@
+{
+  "name": "ロドスト画像サポート Drive版",
+  "short_name": "ロドスト Drive",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff5f8",
+  "theme_color": "#a64970",
+  "icons": [
+    {
+      "src": "drive-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "drive-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
