@@ -31,8 +31,8 @@ jobs:
               applicationId 'jp.ldtest.drive'
               minSdk 23
               targetSdk 34
-              versionCode 1
-              versionName '0.1.0'
+              versionCode 2
+              versionName '0.1.1'
             }
           }
           GRADLE
@@ -84,6 +84,9 @@ jobs:
             boolean lodeAllowed(String s){if(s==null)return false;Uri u=Uri.parse(s);String h=u.getHost();return secure(u)&&("jp.finalfantasyxiv.com".equals(h)||"secure.square-enix.com".equals(h)||"login.square-enix.com".equals(h)||"login.finalfantasyxiv.com".equals(h));}
             void show(boolean b){onLode=b;drive.setVisibility(b?View.GONE:View.VISIBLE);lode.setVisibility(b?View.VISIBLE:View.GONE);dTab.setEnabled(b);lTab.setEnabled(!b);}
             void openLode(){show(true);if(lode.getUrl()==null)lode.loadUrl(LODE);}
+            public final class ReturnBridge {
+              @JavascriptInterface public void showDrive(){runOnUiThread(()->{if(onLode&&imagePage(lode.getUrl()))show(false);});}
+            }
             void accept(String s){
               try{
                 Uri u=Uri.parse(s);String f=u.getFragment();
@@ -116,7 +119,7 @@ jobs:
               @Override public void onPageStarted(WebView v,String s,android.graphics.Bitmap b){if(!(v==drive?drivePage(s):lodeAllowed(s))){v.stopLoading();route(v,s);}}
               @Override public void onPageFinished(WebView v,String s){
                 if(v==drive&&drivePage(s)){
-                  v.evaluateJavascript("(()=>{if(location.origin!=='https://ff14val-cafelatte.github.io'||!/^\\/lodestone-drive-support\\/(index\\.html)?$/.test(location.pathname))return;const a=document.querySelector('a[href=\"./setup.html\"]');if(a&&a.parentElement)a.parentElement.hidden=true;const p=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('一括登録：'));if(p)p.textContent='一括登録：画像を選択してロドストに画像を渡す → 一括参照開始 → アップロード。ブックマーク登録は不要です。';const b=document.getElementById('lodestone');if(b)b.onclick=()=>location.assign('https://jp.finalfantasyxiv.com/lodestone/my/image/');})()",null);
+                  v.evaluateJavascript("(()=>{if(location.origin!=='https://ff14val-cafelatte.github.io'||!/^\\/lodestone-drive-support\\/(index\\.html)?$/.test(location.pathname))return;const a=document.querySelector('a[href=\"./setup.html\"]');if(a&&a.parentElement)a.parentElement.hidden=true;const p=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('一括登録：'));if(p)p.textContent='一括登録：画像を選択してロドストに画像を渡す → 一括参照開始 → アップロード。ブックマーク登録は不要です。';const b=document.getElementById('lodestone');if(b)b.onclick=()=>location.assign('https://jp.finalfantasyxiv.com/lodestone/my/image/');const r=document.getElementById('reset');if(r)r.textContent='解除';let style=document.getElementById('ld-drive-android-style');if(!style){style=document.createElement('style');style.id='ld-drive-android-style';document.head.append(style);}style.textContent='#actions{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;align-items:center!important;gap:6px!important;padding:6px 8px!important;box-sizing:border-box!important;text-align:center!important}#actions #selected{font-size:12px!important;white-space:nowrap!important}#actions button{width:auto!important;min-width:0!important;margin:0!important;padding:8px 5px!important;font-size:13px!important;line-height:1.25!important;min-height:36px!important}#actions #transfer{font-weight:600!important}#actions #copy,#actions #lodestone,#urls{display:none!important}#actions .actionrow{display:contents!important}body{padding-bottom:72px!important}@media(max-width:300px){#actions{grid-template-columns:1fr auto!important}#actions #selected{grid-column:1/-1}}';})()",null);
                 }else if(v==lode&&imagePage(s))inject();
               }
               @Override public void onReceivedSslError(WebView v,SslErrorHandler h,android.net.http.SslError e){h.cancel();msg("安全な接続を確認できませんでした");}
@@ -126,10 +129,10 @@ jobs:
             @Override public void onCreate(Bundle state){super.onCreate(state);
               try(InputStream in=getAssets().open("drive-register.js");ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);script=new String(out.toByteArray(),StandardCharsets.UTF_8);}catch(Exception e){msg("一括参照コードを読み込めませんでした");}
               LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(Color.WHITE);
-              TextView title=new TextView(this);title.setText("ロドスト画像サポート Drive版 0.1.0");title.setTextSize(14);title.setTextColor(Color.WHITE);title.setBackgroundColor(0xff426c91);title.setPadding(dp(12),dp(8),dp(8),dp(8));root.addView(title);
-              LinearLayout row=new LinearLayout(this);dTab=button("Googleドライブ");lTab=button("ロドスト");Button retry=button("画像管理");row.addView(dTab,new LinearLayout.LayoutParams(0,dp(44),1));row.addView(lTab,new LinearLayout.LayoutParams(0,dp(44),1));row.addView(retry,new LinearLayout.LayoutParams(0,dp(44),1));root.addView(row);
-              FrameLayout frame=new FrameLayout(this);drive=create();lode=create();lode.getSettings().setSupportZoom(true);lode.getSettings().setBuiltInZoomControls(true);lode.getSettings().setDisplayZoomControls(false);lode.getSettings().setUseWideViewPort(true);lode.getSettings().setLoadWithOverviewMode(true);frame.addView(drive,new FrameLayout.LayoutParams(-1,-1));frame.addView(lode,new FrameLayout.LayoutParams(-1,-1));root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
-              dTab.setOnClickListener(v->show(false));lTab.setOnClickListener(v->openLode());retry.setOnClickListener(v->{show(true);if(imagePage(lode.getUrl())&&pending==null){inject();}else lode.loadUrl(LODE);});show(false);drive.loadUrl(DRIVE);
+              TextView title=new TextView(this);title.setText("ロドスト画像サポート Drive版 0.1.1");title.setTextSize(14);title.setTextColor(Color.WHITE);title.setBackgroundColor(0xff426c91);title.setPadding(dp(12),dp(8),dp(8),dp(8));root.addView(title);
+              LinearLayout row=new LinearLayout(this);dTab=button("Googleドライブ");lTab=button("ロドスト");row.addView(dTab,new LinearLayout.LayoutParams(0,dp(40),1));row.addView(lTab,new LinearLayout.LayoutParams(0,dp(40),1));root.addView(row);
+              FrameLayout frame=new FrameLayout(this);drive=create();lode=create();lode.addJavascriptInterface(new ReturnBridge(),"DriveTabReturn");lode.getSettings().setSupportZoom(true);lode.getSettings().setBuiltInZoomControls(true);lode.getSettings().setDisplayZoomControls(false);lode.getSettings().setUseWideViewPort(true);lode.getSettings().setLoadWithOverviewMode(true);frame.addView(drive,new FrameLayout.LayoutParams(-1,-1));frame.addView(lode,new FrameLayout.LayoutParams(-1,-1));root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
+              dTab.setOnClickListener(v->show(false));lTab.setOnClickListener(v->openLode());show(false);drive.loadUrl(DRIVE);
             }
             @Override public void onBackPressed(){if(onLode){show(false);}else super.onBackPressed();}
             @Override protected void onPause(){super.onPause();CookieManager.getInstance().flush();}
@@ -153,7 +156,7 @@ jobs:
           async function openExternal(){let stage=0;for(let i=0;i<50&&active;i++){if(ready())return true;const x=exact('外部画像を参照'),u=exact('アップロード');if(stage<2&&x.length===1){x[0].click();stage=2;}else if(stage===0&&x.length===0&&u.length===1){u[0].click();stage=1;}await sleep(200);}return ready();}
           let attempted=false;
           const start=btn('一括参照開始',async()=>{if(busy||attempted||!urls.length)return;busy=true;start.disabled=true;let n=0;try{if(!await openExternal()){m.textContent='外部画像を参照を手動で開いてから再試行してください。';return;}if(!confirm('登録候補が空であることを確認してください。'+urls.length+'枚を参照しますか？'))return;attempted=true;for(const u of urls){if(!active)break;const e=f(),c=b();if(!ready()||e.disabled||c.disabled||e.value!=='')throw Error('入力欄が空でないか操作できません。');e.value=u;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));c.click();n++;m.textContent=n+'/'+urls.length+'件 参照操作済み';await sleep(1500);if(!f()||f().value!=='')throw Error('入力欄がクリアされませんでした。');}m.textContent='参照操作完了。候補を確認してアップロードしてください。';}catch(e){m.textContent='停止：'+n+'件操作済み。'+e.message+' 候補を確認してください。';}finally{busy=false;start.disabled=attempted;}});start.hidden=!urls.length;
-          const back=btn('Googleドライブ版に戻る',()=>{if(busy)return;if(!confirm('アップロードが完了しましたか？ ツールへ戻ります。'))return;try{sessionStorage.removeItem(flag)}catch{}location.assign(returnUrl);});
+          const back=btn('Googleドライブ版に戻る',()=>{if(busy)return;if(!confirm('アップロードが完了しましたか？ ツールへ戻ります。'))return;try{sessionStorage.removeItem(flag)}catch{}if(window.DriveTabReturn&&typeof window.DriveTabReturn.showDrive==='function'){active=false;observer.disconnect();p.remove();window.DriveTabReturn.showDrive();}else{location.assign(returnUrl);}});
           btn('閉じる',()=>{if(busy)return;active=false;observer.disconnect();p.remove();});
           document.body.append(p);const observer=new MutationObserver(()=>{if(active&&document.body&&!p.isConnected)document.body.append(p);});observer.observe(document.documentElement,{childList:true,subtree:true});
           if(urls.length){busy=true;start.disabled=true;openExternal().then(ok=>{if(active)m.textContent=ok?urls.length+'枚受信。一括参照開始を押してください。':'外部画像を参照を手動で開いてください。';}).finally(()=>{busy=false;start.disabled=false;});}
@@ -163,8 +166,8 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
           gradle --no-daemon :app:assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk drive-android-v0.1.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk drive-android-v0.1.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: drive-android-v0.1.0
-          path: drive-android-v0.1.0.apk
+          name: drive-android-v0.1.1
+          path: drive-android-v0.1.1.apk
