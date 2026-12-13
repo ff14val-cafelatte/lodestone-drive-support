@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ロドスト画像サポート Drive版
 // @namespace    https://ff14val-cafelatte.github.io/lodestone-drive-support/
-// @version      0.1.4
+// @version      0.1.5
 // @description  Googleドライブ版からの画像転送時のみロドストの一括参照パネルを自動起動
 // @match        https://jp.finalfantasyxiv.com/lodestone/my/image*
 // @run-at       document-end
@@ -29,7 +29,7 @@ let urls=[];let returning=false;
 try{if(location.hash.startsWith(prefix)){if(location.hash.length>18000)throw Error();urls=JSON.parse(decodeURIComponent(location.hash.slice(prefix.length)));if(!Array.isArray(urls)||urls.length<1||urls.length>10||!urls.every(u=>typeof u==='string'&&/^https:\/\/lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]{10,150}=s0#\.jpg$/.test(u)))throw Error();urls=[...new Set(urls)];try{sessionStorage.setItem(flag,'1')}catch{}returning=true;history.replaceState(history.state,'',location.pathname+location.search);}else{try{returning=sessionStorage.getItem(flag)==='1'}catch{}}}catch{alert('転送データが不正です。ツールから画像を選び直してください。');return;}
 if(!returning){alert('Googleドライブ版で画像を選択してから起動してください。');return;}
 const p=document.createElement('div');p.id=panelId;p.style.cssText='position:fixed;right:8px;bottom:8px;z-index:2147483647;background:#fff5f8;color:#492d3a;border:2px solid #a64970;border-radius:10px;padding:10px;box-shadow:0 2px 12px #0004;width:270px;max-width:calc(100vw - 16px);box-sizing:border-box;font:14px system-ui;max-height:45vh;overflow:auto';
-const title=document.createElement('strong');title.textContent='Googleドライブ画像登録 自動起動版 0.1.4';const m=document.createElement('div');m.style.cssText='margin:8px 0;overflow-wrap:anywhere';m.textContent=urls.length?urls.length+'枚を受信しました。':'アップロード完了後、ツールへ戻れます。';const bar=document.createElement('div');bar.style.cssText='display:flex;align-items:center;gap:6px;cursor:move;touch-action:none;user-select:none;padding:3px 0';const grip=document.createElement('span');grip.textContent='⠿';grip.setAttribute('aria-hidden','true');bar.title='ここをドラッグして移動';bar.append(grip,title);p.append(bar,m);
+const title=document.createElement('strong');title.textContent='Googleドライブ画像登録 自動起動版 0.1.5';const m=document.createElement('div');m.style.cssText='margin:8px 0;overflow-wrap:anywhere';m.textContent=urls.length?urls.length+'枚を受信しました。':'アップロード完了後、ツールへ戻れます。';const bar=document.createElement('div');bar.style.cssText='display:flex;align-items:center;gap:6px;cursor:move;touch-action:none;user-select:none;padding:3px 0';const grip=document.createElement('span');grip.textContent='⠿';grip.setAttribute('aria-hidden','true');bar.title='ここをドラッグして移動';bar.append(grip,title);p.append(bar,m);
 let drag=null;function place(x,y){const v=window.visualViewport,r=p.getBoundingClientRect(),w=v?v.width:innerWidth,h=v?v.height:innerHeight,ox=v?v.offsetLeft:0,oy=v?v.offsetTop:0;p.style.right=p.style.bottom='auto';p.style.left=Math.max(ox+8,Math.min(x,ox+w-r.width-8))+'px';p.style.top=Math.max(oy+8,Math.min(y,oy+h-r.height-8))+'px';}
 const clamp=()=>{if(p.isConnected){const r=p.getBoundingClientRect();place(r.left,r.top);}};
 bar.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;const r=p.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};bar.setPointerCapture(e.pointerId);e.preventDefault();});
@@ -56,6 +56,30 @@ const start=btn('一括参照開始',async()=>{if(busy||attempted||!urls.length)
 const back=btn('Googleドライブ版に戻る',()=>{if(busy)return;if(!confirm('アップロードが完了しましたか？ ツールへ戻ります。'))return;try{sessionStorage.removeItem(flag)}catch{}location.assign(returnUrl);});
 btn('閉じる',()=>{if(busy)return;active=false;try{sessionStorage.removeItem(flag)}catch{}observer.disconnect();removeDrag();p.remove();});
 document.body.append(p);const observer=new MutationObserver(()=>{if(active&&document.body&&!p.isConnected)document.body.append(p);});observer.observe(document.documentElement,{childList:true,subtree:true});
+// Check the public script version only; never execute downloaded text.
+function newerVersion(remote,local){
+ if(!/^\d{1,5}(?:\.\d{1,5}){2}$/.test(remote)||!/^\d{1,5}(?:\.\d{1,5}){2}$/.test(local))return false;
+ const a=remote.split('.').map(Number),b=local.split('.').map(Number);
+ for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i];}return false;
+}
+async function checkVersion(){
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
+ try{
+  const response=await fetch('https://ff14val-cafelatte.github.io/lodestone-drive-support/lodestone-drive-auto.user.js',{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:controller.signal});
+  if(!response.ok)return;
+  const source=await response.text();
+  const header=source.match(/^\s*\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==/);
+  if(!header)return;
+  const v=header[0].match(/^\s*\/\/\s*@version[ \t]+([\d.]+)[ \t]*\r?$/m)?.[1];
+  if(!v||!newerVersion(v,'0.1.5')||!active||!p.isConnected)return;
+  const notice=document.createElement('div');notice.style.cssText='background:#fce4ed;color:#77334e;padding:7px;border:1px solid #e6c2d0;border-radius:6px;font:12px system-ui;margin:4px 0;overflow-wrap:anywhere';
+  notice.setAttribute('role','status');notice.textContent='新しいバージョンがあります！ Ver.'+v;
+  const help=document.createElement('button');help.type='button';help.textContent='更新方法を見る';help.style.cssText='display:block;margin-top:5px;padding:4px 8px;border:1px solid #a64970;border-radius:5px;background:white;color:#77334e;font:12px system-ui';
+  help.addEventListener('click',()=>alert(iosSafari?'Safariのページメニュー → Userscripts → 雲マーク → Check Updates → Drive版のUpdate → チェックマークで閉じる。次の画像転送から最新版をご利用ください。':'Tampermonkey → ユーティリティ → ユーザースクリプトの更新を確認。更新後、次の画像転送から最新版をご利用ください。'));
+  notice.append(help);p.insertBefore(notice,m);
+ }catch(e){/* An unavailable update check must never block image registration. */}finally{clearTimeout(timer);}
+}
+void checkVersion();
 // As in the Photo edition, wait for the page's own initialization before opening the form.
 async function openOnLoad(){
  if(document.readyState!=='complete')await new Promise(resolve=>{
