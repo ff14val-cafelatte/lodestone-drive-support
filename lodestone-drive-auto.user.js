@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ロドスト画像サポート Drive版
 // @namespace    https://ff14val-cafelatte.github.io/lodestone-drive-support/
-// @version      0.1.2
+// @version      0.1.3
 // @description  Googleドライブ版からの画像転送時のみロドストの一括参照パネルを自動起動
 // @match        https://jp.finalfantasyxiv.com/lodestone/my/image*
 // @run-at       document-end
@@ -29,7 +29,7 @@ let urls=[];let returning=false;
 try{if(location.hash.startsWith(prefix)){if(location.hash.length>18000)throw Error();urls=JSON.parse(decodeURIComponent(location.hash.slice(prefix.length)));if(!Array.isArray(urls)||urls.length<1||urls.length>10||!urls.every(u=>typeof u==='string'&&/^https:\/\/lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]{10,150}=s0#\.jpg$/.test(u)))throw Error();urls=[...new Set(urls)];try{sessionStorage.setItem(flag,'1')}catch{}returning=true;history.replaceState(history.state,'',location.pathname+location.search);}else{try{returning=sessionStorage.getItem(flag)==='1'}catch{}}}catch{alert('転送データが不正です。ツールから画像を選び直してください。');return;}
 if(!returning){alert('Googleドライブ版で画像を選択してから起動してください。');return;}
 const p=document.createElement('div');p.id=panelId;p.style.cssText='position:fixed;right:8px;bottom:8px;z-index:2147483647;background:#fff5f8;color:#492d3a;border:2px solid #a64970;border-radius:10px;padding:10px;box-shadow:0 2px 12px #0004;width:270px;max-width:calc(100vw - 16px);box-sizing:border-box;font:14px system-ui;max-height:45vh;overflow:auto';
-const title=document.createElement('strong');title.textContent='Googleドライブ画像登録 自動起動版 0.1.2';const m=document.createElement('div');m.style.cssText='margin:8px 0;overflow-wrap:anywhere';m.textContent=urls.length?urls.length+'枚を受信しました。':'アップロード完了後、ツールへ戻れます。';const bar=document.createElement('div');bar.style.cssText='display:flex;align-items:center;gap:6px;cursor:move;touch-action:none;user-select:none;padding:3px 0';const grip=document.createElement('span');grip.textContent='⠿';grip.setAttribute('aria-hidden','true');bar.title='ここをドラッグして移動';bar.append(grip,title);p.append(bar,m);
+const title=document.createElement('strong');title.textContent='Googleドライブ画像登録 自動起動版 0.1.3';const m=document.createElement('div');m.style.cssText='margin:8px 0;overflow-wrap:anywhere';m.textContent=urls.length?urls.length+'枚を受信しました。':'アップロード完了後、ツールへ戻れます。';const bar=document.createElement('div');bar.style.cssText='display:flex;align-items:center;gap:6px;cursor:move;touch-action:none;user-select:none;padding:3px 0';const grip=document.createElement('span');grip.textContent='⠿';grip.setAttribute('aria-hidden','true');bar.title='ここをドラッグして移動';bar.append(grip,title);p.append(bar,m);
 let drag=null;function place(x,y){const v=window.visualViewport,r=p.getBoundingClientRect(),w=v?v.width:innerWidth,h=v?v.height:innerHeight,ox=v?v.offsetLeft:0,oy=v?v.offsetTop:0;p.style.right=p.style.bottom='auto';p.style.left=Math.max(ox+8,Math.min(x,ox+w-r.width-8))+'px';p.style.top=Math.max(oy+8,Math.min(y,oy+h-r.height-8))+'px';}
 const clamp=()=>{if(p.isConnected){const r=p.getBoundingClientRect();place(r.left,r.top);}};
 bar.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;const r=p.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};bar.setPointerCapture(e.pointerId);e.preventDefault();});
@@ -55,7 +55,17 @@ const start=btn('一括参照開始',async()=>{if(busy||attempted||!urls.length)
 const back=btn('Googleドライブ版に戻る',()=>{if(busy)return;if(!confirm('アップロードが完了しましたか？ ツールへ戻ります。'))return;try{sessionStorage.removeItem(flag)}catch{}location.assign(returnUrl);});
 btn('閉じる',()=>{if(busy)return;active=false;try{sessionStorage.removeItem(flag)}catch{}observer.disconnect();removeDrag();p.remove();});
 document.body.append(p);const observer=new MutationObserver(()=>{if(active&&document.body&&!p.isConnected)document.body.append(p);});observer.observe(document.documentElement,{childList:true,subtree:true});
-if(urls.length){busy=true;start.disabled=true;openExternal().then(ok=>{if(active)m.textContent=ok?urls.length+'枚受信。一括参照開始を押してください。':'外部画像を参照を手動で開いてください。('+openStatus+')';}).finally(()=>{busy=false;start.disabled=false;});}
+// As in the Photo edition, wait for the page's own initialization before opening the form.
+async function openOnLoad(){
+ if(document.readyState!=='complete')await new Promise(resolve=>{
+  let timer;const done=()=>{clearTimeout(timer);window.removeEventListener('load',done);resolve();};
+  window.addEventListener('load',done,{once:true});timer=setTimeout(done,15000);
+  if(document.readyState==='complete')done();
+ });
+ await sleep(1800);
+ return active?openExternal():false;
+}
+if(urls.length){busy=true;start.disabled=true;m.textContent=urls.length+'枚受信。外部参照を準備中…';openOnLoad().then(ok=>{if(active)m.textContent=ok?urls.length+'枚受信。一括参照開始を押してください。':'一括参照開始を押してください。外部参照の展開も再試行します。';}).catch(()=>{if(active)m.textContent='一括参照開始を押してください。外部参照の展開も再試行します。';}).finally(()=>{busy=false;start.disabled=false;});}
 })();
 
 }
