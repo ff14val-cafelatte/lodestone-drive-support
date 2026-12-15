@@ -72,8 +72,8 @@ jobs:
               applicationId 'jp.ldtest.drive'
               minSdk 23
               targetSdk 34
-              versionCode 8
-              versionName '0.1.7'
+              versionCode 9
+              versionName '0.1.8'
             }
           }
           GRADLE
@@ -117,7 +117,7 @@ jobs:
             static final String LODE="https://jp.finalfantasyxiv.com/lodestone/my/image/";
             static final String RELEASES="https://github.com/ff14val-cafelatte/lodestone-drive-support/releases";
             static final String RELEASE_API="https://api.github.com/repos/ff14val-cafelatte/lodestone-drive-support/releases/latest";
-            static final String VERSION="0.1.7";
+            static final String VERSION="0.1.8";
             static final String PREFIX="ld-drive-transfer=";
             WebView drive,lode;
             Button dTab,lTab,updateButton;
@@ -236,13 +236,38 @@ jobs:
           }
           void showToolUpdateMenu() {
             if(updateBusy) { msg("更新処理中です"); return; }
-            String text="アプリ本体：Ver."+VERSION+"　ツール：Ver."+toolName;
+            LinearLayout heading=new LinearLayout(this);
+            heading.setOrientation(LinearLayout.VERTICAL);
+            heading.setPadding(dp(24),dp(20),dp(24),dp(8));
+            TextView label=new TextView(this);
+            label.setText("更新確認");
+            label.setTextSize(20);
+            label.setTextColor(0xff492d3a);
+            label.setTypeface(null,android.graphics.Typeface.BOLD);
+            heading.addView(label);
+            TextView versions=new TextView(this);
+            String text="アプリ本体：Ver."+VERSION+"\nツール本体：Ver."+toolName;
             if(offeredUpdate!=null)text+="\n新しいツール：Ver."+offeredUpdate.data.name;
+            versions.setText(text);
+            versions.setTextSize(16);
+            versions.setTextColor(0xff492d3a);
+            versions.setLineSpacing(dp(3),1f);
+            versions.setPadding(0,dp(12),0,0);
+            heading.addView(versions);
             java.util.ArrayList<String> items=new java.util.ArrayList<>();
             if(toolUpdate!=null)items.add(offeredUpdate!=null?"ツールの更新内容を確認":"ツールの最新版を確認");
             items.add("アプリ本体（APK）の更新を確認");
             if(usingDownloadedTool)items.add("内蔵版に戻す");
-            new AlertDialog.Builder(this).setTitle(text).setItems(items.toArray(new String[0]),(d,n)->{
+            CharSequence[] labels=new CharSequence[items.size()];
+            for(int i=0;i<items.size();i++) {
+              String item=items.get(i);
+              boolean tool=item.startsWith("ツール"), apk=item.startsWith("アプリ");
+              android.text.SpannableString styled=new android.text.SpannableString((tool||apk?"▶ ":"↩ ")+item);
+              int color=tool?0xffa64970:apk?0xff345b80:0xff595959;
+              styled.setSpan(new android.text.style.ForegroundColorSpan(color),0,styled.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+              labels[i]=styled;
+            }
+            new AlertDialog.Builder(this).setCustomTitle(heading).setItems(labels,(d,n)->{
               String item=items.get(n);
               if(item.startsWith("ツール")){if(offeredUpdate!=null)showToolUpdateOffer();else checkToolUpdate(true);}
               else if(item.startsWith("アプリ"))checkUpdate();else confirmToolReset();
@@ -288,7 +313,7 @@ jobs:
               try(InputStream in=getAssets().open("drive-register.js");ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);script=new String(out.toByteArray(),StandardCharsets.UTF_8);}catch(Exception e){msg("一括参照コードを読み込めませんでした");}
               initToolUpdate();
               LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xfffff5f8);getWindow().setStatusBarColor(0xff8e3b5e);getWindow().setNavigationBarColor(0xfffff5f8);if(Build.VERSION.SDK_INT>=26)getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);else getWindow().setNavigationBarColor(0xff8e3b5e);
-              TextView title=new TextView(this);title.setText("ロドスト画像サポート Drive版 0.1.7");title.setTextSize(14);title.setTextColor(Color.WHITE);title.setBackgroundColor(0xffa64970);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(12),dp(8),dp(8),dp(8));LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(0xffa64970);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));updateButton=button("更新確認");updateButton.setContentDescription("ツールとアプリの更新を確認");updateButton.setBackground(tabBg(0xfffff8fb,0xffe6c2d0));updateButton.setTextColor(0xff77334e);LinearLayout.LayoutParams up=new LinearLayout.LayoutParams(dp(94),dp(32));up.setMargins(0,dp(3),dp(8),dp(3));header.addView(updateButton,up);root.addView(header);updateButton.setOnClickListener(v->showToolUpdateMenu());updateToolButton();
+              TextView title=new TextView(this);title.setText("ロドスト画像サポート Drive版 0.1.8");title.setTextSize(14);title.setTextColor(Color.WHITE);title.setBackgroundColor(0xffa64970);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(12),dp(8),dp(8),dp(8));LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(0xffa64970);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));updateButton=button("更新確認");updateButton.setContentDescription("ツールとアプリの更新を確認");updateButton.setBackground(tabBg(0xfffff8fb,0xffe6c2d0));updateButton.setTextColor(0xff77334e);LinearLayout.LayoutParams up=new LinearLayout.LayoutParams(dp(94),dp(32));up.setMargins(0,dp(3),dp(8),dp(3));header.addView(updateButton,up);root.addView(header);updateButton.setOnClickListener(v->showToolUpdateMenu());updateToolButton();
               LinearLayout row=new LinearLayout(this);row.setPadding(dp(8),dp(5),dp(8),dp(5));dTab=button("Googleドライブ");lTab=button("ロドスト");LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(36),1);left.setMarginEnd(dp(6));row.addView(dTab,left);row.addView(lTab,new LinearLayout.LayoutParams(0,dp(36),1));root.addView(row);
               FrameLayout frame=new FrameLayout(this);drive=create();lode=create();lode.addJavascriptInterface(new ReturnBridge(),"DriveTabReturn");lode.getSettings().setSupportZoom(true);lode.getSettings().setBuiltInZoomControls(true);lode.getSettings().setDisplayZoomControls(false);lode.getSettings().setUseWideViewPort(true);lode.getSettings().setLoadWithOverviewMode(true);frame.addView(drive,new FrameLayout.LayoutParams(-1,-1));frame.addView(lode,new FrameLayout.LayoutParams(-1,-1));root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
               dTab.setOnClickListener(v->show(false));lTab.setOnClickListener(v->openLode());show(false);drive.loadUrl(DRIVE);checkToolUpdate(false);
@@ -303,11 +328,11 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
           gradle --no-daemon :app:assembleRelease
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
-          cp app/build/outputs/apk/release/app-release.apk drive-android-v0.1.7.apk
+          cp app/build/outputs/apk/release/app-release.apk drive-android-v0.1.8.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: drive-android-v0.1.7
-          path: drive-android-v0.1.7.apk
+          name: drive-android-v0.1.8
+          path: drive-android-v0.1.8.apk
           if-no-files-found: error
       - name: Remove temporary signing key
         if: always()
