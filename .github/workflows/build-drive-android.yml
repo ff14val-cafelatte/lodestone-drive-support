@@ -1,11 +1,16 @@
 name: Build Drive Android APK
 on:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,6 +40,8 @@ jobs:
       - name: Generate Drive Android project
         run: |
           mkdir -p app/src/main/java/jp/ldtest/drive app/src/main/assets app/src/main/res/drawable
+          cp AndroidToolUpdate.java ToolUpdateFormat.java app/src/main/java/jp/ldtest/drive/
+          node --check drive-register.js
           cat > settings.gradle <<'GRADLE'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
@@ -65,8 +72,8 @@ jobs:
               applicationId 'jp.ldtest.drive'
               minSdk 23
               targetSdk 34
-              versionCode 6
-              versionName '0.1.5'
+              versionCode 8
+              versionName '0.1.7'
             }
           }
           GRADLE
@@ -110,13 +117,18 @@ jobs:
             static final String LODE="https://jp.finalfantasyxiv.com/lodestone/my/image/";
             static final String RELEASES="https://github.com/ff14val-cafelatte/lodestone-drive-support/releases";
             static final String RELEASE_API="https://api.github.com/repos/ff14val-cafelatte/lodestone-drive-support/releases/latest";
-            static final String VERSION="0.1.5";
+            static final String VERSION="0.1.7";
             static final String PREFIX="ld-drive-transfer=";
             WebView drive,lode;
             Button dTab,lTab,updateButton;
             boolean onLode=false, injecting=false;
             String pending=null, script="";
             int transferId=0;
+            AndroidToolUpdate toolUpdate;
+            AndroidToolUpdate.Candidate offeredUpdate;
+            int toolCode;
+            String toolName=VERSION;
+            boolean updateBusy=false,usingDownloadedTool=false;
             int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
             void msg(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
             boolean secure(Uri u){return "https".equals(u.getScheme())&&u.getUserInfo()==null&&(u.getPort()==-1||u.getPort()==443);}
@@ -144,7 +156,7 @@ jobs:
                 if(f==null||!f.startsWith(PREFIX)||f.length()>18000)throw new Exception();
                 JSONArray a=new JSONArray(f.substring(PREFIX.length()));
                 if(a.length()<1||a.length()>10)throw new Exception();
-                for(int i=0;i<a.length();i++)if(!a.getString(i).matches("https://lh3\\.googleusercontent\\.com/d/[A-Za-z0-9_-]{10,150}=s0#\\.jpg"))throw new Exception();
+                for(int i=0;i<a.length();i++)if(!a.getString(i).matches("https://lh3\\.googleusercontent\\.com/d/[A-Za-z0-9_-]{10,150}=(?:s0|w1250)#\\.jpg"))throw new Exception();
                 String data=a.toString();
                 new AlertDialog.Builder(this).setTitle("画像を渡す").setMessage(a.length()+"枚をロドストへ渡しますか？\n前回の登録が完了していることを確認してください。").setNegativeButton("キャンセル",null).setPositiveButton("OK",(d,w)->{pending=data;transferId++;injecting=false;show(true);lode.loadUrl(LODE);}).show();
               }catch(Exception e){msg("画像データを確認できません。選び直してください。");}
@@ -170,7 +182,7 @@ jobs:
               @Override public void onPageStarted(WebView v,String s,android.graphics.Bitmap b){if(!(v==drive?drivePage(s):lodeAllowed(s))){v.stopLoading();route(v,s);}}
               @Override public void onPageFinished(WebView v,String s){
                 if(v==drive&&drivePage(s)){
-                  v.evaluateJavascript("(()=>{if(location.origin!=='https://ff14val-cafelatte.github.io'||!/^\\/lodestone-drive-support\\/(index\\.html)?$/.test(location.pathname))return;const a=document.querySelector('a[href=\"./setup.html\"]');if(a&&a.parentElement)a.parentElement.hidden=true;const p=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('一括登録：'));if(p)p.textContent='一括登録：画像を選択してロドストに画像を渡す → 一括参照開始 → アップロード。ブックマーク登録は不要です。';const b=document.getElementById('lodestone');if(b)b.onclick=()=>location.assign('https://jp.finalfantasyxiv.com/lodestone/my/image/');const r=document.getElementById('reset');if(r)r.textContent='解除';const h=document.querySelector('h2');if(h)h.textContent='Googleドライブ画像一覧';const ver=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('検証版 '));if(ver)ver.hidden=true;const wv=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('Web版 '));if(wv)wv.hidden=true;const g=document.getElementById('releaseGuide');if(g)g.hidden=true;let style=document.getElementById('ld-drive-android-style');if(!style){style=document.createElement('style');style.id='ld-drive-android-style';document.head.append(style);}style.textContent='html{background:#fff5f8;color:#492d3a}body{margin:10px auto 0!important;padding-left:12px!important;padding-right:12px!important;font-size:14px!important}h2{font-size:18px;margin:8px 0 12px;color:#77334e}p{margin:8px 0;line-height:1.45}details{background:#fff;border:1px solid #e9c5d4!important;border-radius:12px!important;margin:8px 0;padding:10px!important}summary{font-weight:650;color:#77334e}label{color:#63384a;font-weight:600}button,input,select,textarea{border:1px solid #dcb4c5;border-radius:8px;background:#fff;color:#492d3a}input,select{font-size:16px!important}button{font-weight:600;background:#fce4ed;color:#77334e}button:disabled{background:#efe3e8!important;color:#846c77!important;border-color:#e0d2d8!important;opacity:1}#go,#actions #transfer{background:#a64970;color:#fff;border-color:#a64970}#deleteFolder{background:#fff;color:#77334e}#list{gap:8px!important}article{position:relative;background:#fff;border-color:#eed5df!important;padding:5px!important;border-radius:10px!important}article img{display:block;border-radius:6px;background:#fbf2f6}article div{font-size:12px;line-height:1.3;margin-top:4px}article.selected{border-color:#a64970!important;background:#fce4ed!important;box-shadow:inset 0 0 0 1px #a64970}article.selected div{font-weight:650;color:#77334e}#status{font-size:12px;color:#63384a}#actions{background:#fff5f8!important;border-top:1px solid #e6c2d0;box-shadow:0 -2px 10px #77334e15!important}#actions #selected{color:#77334e;font-weight:650}#actions #reset{background:#fff;border-color:#dcb4c5}#actions{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;align-items:center!important;gap:6px!important;padding:6px 8px!important;box-sizing:border-box!important;text-align:center!important}#actions #selected{font-size:12px!important;white-space:nowrap!important}#actions button{width:auto!important;min-width:0!important;margin:0!important;padding:8px 5px!important;font-size:13px!important;line-height:1.25!important;min-height:36px!important}#actions #transfer{font-weight:600!important;grid-column:2!important;grid-row:1!important}#actions #reset{grid-column:3!important;grid-row:1!important}#actions #copy,#actions #lodestone,#urls{display:none!important}#actions .actionrow{display:contents!important}body{padding-bottom:72px!important}@media(max-width:300px){#actions{grid-template-columns:1fr auto!important}#actions #selected{grid-column:1/-1!important;grid-row:1!important}#actions #transfer{grid-column:1!important;grid-row:2!important}#actions #reset{grid-column:2!important;grid-row:2!important}}';})()",null);
+                  v.evaluateJavascript("(()=>{if(location.origin!=='https://ff14val-cafelatte.github.io'||!/^\\/lodestone-drive-support\\/(index\\.html)?$/.test(location.pathname))return;const a=document.querySelector('a[href=\"./setup.html\"]');if(a&&a.parentElement)a.parentElement.hidden=true;const p=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('一括登録：'));if(p)p.textContent='一括登録：画像を選択してロドストに画像を渡す → 一括参照開始 → アップロード。ブックマーク登録は不要です。';const b=document.getElementById('lodestone');if(b)b.onclick=()=>location.assign('https://jp.finalfantasyxiv.com/lodestone/my/image/');const r=document.getElementById('reset');if(r)r.textContent='解除';const h=document.querySelector('h2');if(h)h.textContent='Googleドライブ画像一覧';const ver=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('検証版 '));if(ver)ver.hidden=true;const wv=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('Web版 '));if(wv)wv.hidden=true;const g=document.getElementById('releaseGuide');if(g)g.hidden=true;let style=document.getElementById('ld-drive-android-style');if(!style){style=document.createElement('style');style.id='ld-drive-android-style';document.head.append(style);}document.documentElement.dataset.driveSizeV1='1';style.textContent='html{background:#fff5f8;color:#492d3a}body{margin:10px auto 0!important;padding-left:12px!important;padding-right:12px!important;font-size:14px!important}h2{font-size:18px;margin:8px 0 12px;color:#77334e}p{margin:8px 0;line-height:1.45}details{background:#fff;border:1px solid #e9c5d4!important;border-radius:12px!important;margin:8px 0;padding:10px!important}summary{font-weight:650;color:#77334e}label{color:#63384a;font-weight:600}button,input,select,textarea{border:1px solid #dcb4c5;border-radius:8px;background:#fff;color:#492d3a}input,select{font-size:16px!important}button{font-weight:600;background:#fce4ed;color:#77334e}button:disabled{background:#efe3e8!important;color:#846c77!important;border-color:#e0d2d8!important;opacity:1}#go,#actions #transfer{background:#a64970;color:#fff;border-color:#a64970}#deleteFolder{background:#fff;color:#77334e}#list{gap:8px!important}article{position:relative;background:#fff;border-color:#eed5df!important;padding:5px!important;border-radius:10px!important}article img{display:block;border-radius:6px;background:#fbf2f6}article div{font-size:12px;line-height:1.3;margin-top:4px}article.selected{border-color:#a64970!important;background:#fce4ed!important;box-shadow:inset 0 0 0 1px #a64970}article.selected div{font-weight:650;color:#77334e}#status{font-size:12px;color:#63384a}#actions{background:#fff5f8!important;border-top:1px solid #e6c2d0;box-shadow:0 -2px 10px #77334e15!important}#actions #selected{color:#77334e;font-weight:650}#actions #reset{background:#fff;border-color:#dcb4c5}#actions{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;align-items:center!important;gap:6px!important;padding:6px 8px!important;box-sizing:border-box!important;text-align:center!important}#actions #selected{font-size:12px!important;white-space:nowrap!important}#actions button{width:auto!important;min-width:0!important;margin:0!important;padding:8px 5px!important;font-size:13px!important;line-height:1.25!important;min-height:36px!important}#actions #transfer{font-weight:600!important;grid-column:2!important;grid-row:1!important}#actions #reset{grid-column:3!important;grid-row:1!important}#actions #copy,#actions #lodestone,#urls{display:none!important}#actions .actionrow{display:contents!important}body{padding-bottom:72px!important}@media(max-width:300px){#actions{grid-template-columns:1fr auto!important}#actions #selected{grid-column:1/-1!important;grid-row:1!important}#actions #transfer{grid-column:1!important;grid-row:2!important}#actions #reset{grid-column:2!important;grid-row:2!important}}';})()",null);
                 }else if(v==lode&&imagePage(s))inject();
               }
               @Override public void onReceivedSslError(WebView v,SslErrorHandler h,android.net.http.SslError e){h.cancel();msg("安全な接続を確認できませんでした");}
@@ -179,49 +191,124 @@ jobs:
             GradientDrawable tabBg(int fill,int border){GradientDrawable g=new GradientDrawable();g.setColor(fill);g.setCornerRadius(dp(9));g.setStroke(dp(1),border);return g;}
             void paintTab(Button b,boolean active){b.setBackground(tabBg(active?0xffa64970:0xfffff8fb,active?0xffa64970:0xffe6c2d0));b.setTextColor(active?Color.WHITE:0xff77334e);b.setTypeface(null,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);}
             Button button(String title){Button b=new Button(this);b.setText(title);b.setAllCaps(false);b.setTextSize(13);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(dp(6),0,dp(6),0);b.setStateListAnimator(null);b.setElevation(0);return b;}
+          void initToolUpdate() {
+            try {
+              toolUpdate=new AndroidToolUpdate(this);
+              toolCode=toolUpdate.baseCode;
+              toolName=toolUpdate.baseName;
+              AndroidToolUpdate.Candidate c=toolUpdate.load();
+              if(c!=null) {
+                script=c.data.script;
+                toolCode=c.data.code;
+                toolName=c.data.name;
+                usingDownloadedTool=true;
+              }
+            } catch(Exception e) { toolUpdate=null; }
+          }
+          void updateToolButton() {
+            if(updateButton==null) return;
+            updateButton.setText(updateBusy ? "確認中…" : offeredUpdate!=null ? "更新あり！" : "更新確認");
+            paintTab(updateButton,offeredUpdate!=null);
+          }
+          boolean updateUiAlive() { return !isFinishing() && !isDestroyed(); }
+          void checkToolUpdate(boolean manual) {
+            if(toolUpdate==null) { if(manual)msg("更新機能を利用できません"); return; }
+            if(updateBusy) { if(manual)msg("更新確認中です"); return; }
+            updateBusy=true; offeredUpdate=null; updateToolButton();
+            new Thread(()->{
+              AndroidToolUpdate.Candidate result=null;
+              boolean error=false;
+              try { result=toolUpdate.fetch(toolCode); } catch(Exception e) { error=true; }
+              final AndroidToolUpdate.Candidate c=result;
+              final boolean failed=error;
+              runOnUiThread(()->{
+                if(!updateUiAlive())return;
+                updateBusy=false; offeredUpdate=c; updateToolButton();
+                if(manual) {
+                  if(failed) new AlertDialog.Builder(this).setTitle("更新を確認できません")
+                    .setMessage("通信または署名の検証に失敗しました。更新せず、現在のツールをそのまま使えます。")
+                    .setPositiveButton("OK",null).show();
+                  else if(c==null) msg("新しいツール更新は見つかりませんでした");
+                  else showToolUpdateOffer();
+                }
+              });
+            },"drive-update-check").start();
+          }
+          void showToolUpdateMenu() {
+            if(updateBusy) { msg("更新処理中です"); return; }
+            String text="アプリ本体：Ver."+VERSION+"　ツール：Ver."+toolName;
+            if(offeredUpdate!=null)text+="\n新しいツール：Ver."+offeredUpdate.data.name;
+            java.util.ArrayList<String> items=new java.util.ArrayList<>();
+            if(toolUpdate!=null)items.add(offeredUpdate!=null?"ツールの更新内容を確認":"ツールの最新版を確認");
+            items.add("アプリ本体（APK）の更新を確認");
+            if(usingDownloadedTool)items.add("内蔵版に戻す");
+            new AlertDialog.Builder(this).setTitle(text).setItems(items.toArray(new String[0]),(d,n)->{
+              String item=items.get(n);
+              if(item.startsWith("ツール")){if(offeredUpdate!=null)showToolUpdateOffer();else checkToolUpdate(true);}
+              else if(item.startsWith("アプリ"))checkUpdate();else confirmToolReset();
+            }).setNegativeButton("閉じる",null).show();
+          }
+          void showToolUpdateOffer() {
+            AndroidToolUpdate.Candidate c=offeredUpdate;
+            if(c==null || updateBusy)return;
+            new AlertDialog.Builder(this).setTitle("新しいツールがあります")
+              .setMessage("Ver."+toolName+" → Ver."+c.data.name+"\n\n署名確認済み。APKの再インストールは不要です。\n更新後はアプリを開き直してください。選択中の画像は失われる場合があるので、登録を終えてから更新してください。")
+              .setPositiveButton("今すぐ更新",(d,n)->saveToolUpdate(c))
+              .setNegativeButton("あとで",null).show();
+          }
+          void saveToolUpdate(AndroidToolUpdate.Candidate c) {
+            if(updateBusy)return;
+            updateBusy=true; updateToolButton();
+            new Thread(()->{
+              boolean ok=false;
+              try { toolUpdate.install(c,toolCode); ok=true; } catch(Exception e) {}
+              final boolean saved=ok;
+              runOnUiThread(()->{
+                if(!updateUiAlive())return;
+                updateBusy=false; updateToolButton();
+                if(saved) new AlertDialog.Builder(this).setTitle("ツール更新を保存しました")
+                  .setMessage("アプリを閉じます。ホーム画面からもう一度開いてください。")
+                  .setCancelable(false).setPositiveButton("閉じる",(d,n)->finish()).show();
+                else new AlertDialog.Builder(this).setTitle("更新できませんでした")
+                  .setMessage("現在のツールは引き続き使えます。必要ならアプリを開き直してください。")
+                  .setPositiveButton("OK",null).show();
+              });
+            },"drive-update-save").start();
+          }
+          void confirmToolReset() {
+            new AlertDialog.Builder(this).setTitle("内蔵版に戻す")
+              .setMessage("APKに入っているツールに戻します。保存したフォルダ設定やログイン情報は削除しません。アプリを開き直してください。")
+              .setNegativeButton("キャンセル",null).setPositiveButton("戻す",(d,n)->{
+                if(updateBusy)return;
+                try { toolUpdate.reset(); finish(); } catch(Exception e) { msg("内蔵版に戻せませんでした"); }
+              }).show();
+          }
+
             @Override public void onCreate(Bundle state){super.onCreate(state);
               try(InputStream in=getAssets().open("drive-register.js");ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);script=new String(out.toByteArray(),StandardCharsets.UTF_8);}catch(Exception e){msg("一括参照コードを読み込めませんでした");}
+              initToolUpdate();
               LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xfffff5f8);getWindow().setStatusBarColor(0xff8e3b5e);getWindow().setNavigationBarColor(0xfffff5f8);if(Build.VERSION.SDK_INT>=26)getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);else getWindow().setNavigationBarColor(0xff8e3b5e);
-              TextView title=new TextView(this);title.setText("ロドスト画像サポート Drive版 0.1.5");title.setTextSize(14);title.setTextColor(Color.WHITE);title.setBackgroundColor(0xffa64970);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(12),dp(8),dp(8),dp(8));LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(0xffa64970);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));updateButton=button("更新");updateButton.setContentDescription("アプリの更新を確認");updateButton.setBackground(tabBg(0xfffff8fb,0xffe6c2d0));updateButton.setTextColor(0xff77334e);LinearLayout.LayoutParams up=new LinearLayout.LayoutParams(dp(58),dp(32));up.setMargins(0,dp(3),dp(8),dp(3));header.addView(updateButton,up);root.addView(header);updateButton.setOnClickListener(v->checkUpdate());
+              TextView title=new TextView(this);title.setText("ロドスト画像サポート Drive版 0.1.7");title.setTextSize(14);title.setTextColor(Color.WHITE);title.setBackgroundColor(0xffa64970);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(12),dp(8),dp(8),dp(8));LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(0xffa64970);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));updateButton=button("更新確認");updateButton.setContentDescription("ツールとアプリの更新を確認");updateButton.setBackground(tabBg(0xfffff8fb,0xffe6c2d0));updateButton.setTextColor(0xff77334e);LinearLayout.LayoutParams up=new LinearLayout.LayoutParams(dp(94),dp(32));up.setMargins(0,dp(3),dp(8),dp(3));header.addView(updateButton,up);root.addView(header);updateButton.setOnClickListener(v->showToolUpdateMenu());updateToolButton();
               LinearLayout row=new LinearLayout(this);row.setPadding(dp(8),dp(5),dp(8),dp(5));dTab=button("Googleドライブ");lTab=button("ロドスト");LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(36),1);left.setMarginEnd(dp(6));row.addView(dTab,left);row.addView(lTab,new LinearLayout.LayoutParams(0,dp(36),1));root.addView(row);
               FrameLayout frame=new FrameLayout(this);drive=create();lode=create();lode.addJavascriptInterface(new ReturnBridge(),"DriveTabReturn");lode.getSettings().setSupportZoom(true);lode.getSettings().setBuiltInZoomControls(true);lode.getSettings().setDisplayZoomControls(false);lode.getSettings().setUseWideViewPort(true);lode.getSettings().setLoadWithOverviewMode(true);frame.addView(drive,new FrameLayout.LayoutParams(-1,-1));frame.addView(lode,new FrameLayout.LayoutParams(-1,-1));root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
-              dTab.setOnClickListener(v->show(false));lTab.setOnClickListener(v->openLode());show(false);drive.loadUrl(DRIVE);
+              dTab.setOnClickListener(v->show(false));lTab.setOnClickListener(v->openLode());show(false);drive.loadUrl(DRIVE);checkToolUpdate(false);
             }
             @Override public void onBackPressed(){if(onLode){show(false);}else super.onBackPressed();}
             @Override protected void onPause(){super.onPause();CookieManager.getInstance().flush();}
           }
           JAVA
-          cat > app/src/main/assets/drive-register.js <<'JS'
-          (()=>{'use strict';
-          if(location.origin!=='https://jp.finalfantasyxiv.com'||!/^\/lodestone\/my\/image\/?$/.test(location.pathname)){alert('Googleドライブ版からロドスト画像管理を開いてください。');return;}
-          const panelId='ld-drive-panel-v08',prefix='#ld-drive-transfer=',returnUrl='https://ff14val-cafelatte.github.io/lodestone-drive-support/',flag='ld_drive_return_v08';
-          if(document.getElementById(panelId))return;
-          let urls=[];let returning=false;
-          try{if(location.hash.startsWith(prefix)){if(location.hash.length>18000)throw Error();urls=JSON.parse(decodeURIComponent(location.hash.slice(prefix.length)));if(!Array.isArray(urls)||urls.length<1||urls.length>10||!urls.every(u=>typeof u==='string'&&/^https:\/\/lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]{10,150}=s0#\.jpg$/.test(u)))throw Error();urls=[...new Set(urls)];try{sessionStorage.setItem(flag,'1')}catch{}returning=true;history.replaceState(history.state,'',location.pathname+location.search);}else{try{returning=sessionStorage.getItem(flag)==='1'}catch{}}}catch{alert('転送データが不正です。ツールから画像を選び直してください。');return;}
-          if(!returning){alert('Googleドライブ版で画像を選択してから起動してください。');return;}
-          const p=document.createElement('div');p.id=panelId;p.style.cssText='position:fixed;right:8px;bottom:8px;z-index:2147483647;background:#fff5f8;color:#492d3a;border:2px solid #a64970;border-radius:10px;padding:10px;box-shadow:0 2px 12px #0004;width:270px;max-width:calc(100vw - 16px);box-sizing:border-box;font:14px system-ui;max-height:45vh;overflow:auto';
-          const title=document.createElement('strong');title.textContent='Googleドライブ画像登録';const m=document.createElement('div');m.style.cssText='margin:8px 0;overflow-wrap:anywhere';m.textContent=urls.length?urls.length+'枚を受信しました。':'アップロード完了後、ツールへ戻れます。';p.append(title,m);
-          let busy=false,active=true;const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-          const btn=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.cssText='display:block;width:100%;box-sizing:border-box;margin:5px 0;padding:8px;font:14px system-ui;color:#77334e;background:#fce4ed;border:1px solid #dcb4c5;border-radius:6px';b.addEventListener('click',fn);p.append(b);return b};
-          const shown=n=>!!(n&&n.isConnected&&n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden'&&getComputedStyle(n).display!=='none');
-          const f=()=>document.getElementById('external_file_uri'),b=()=>document.getElementById('external_file_select'),ready=()=>shown(f())&&shown(b());
-          const exact=s=>{const out=new Set();for(const n of document.querySelectorAll('button,a,input,[role=button],span,div,label')){if(p.contains(n)||!shown(n)||(n.value||n.textContent||'').trim()!==s)continue;const c=n.closest('button,a,input,[role=button]')||n;if(!shown(c)||c.disabled||c.getAttribute('aria-disabled')==='true'||getComputedStyle(c).pointerEvents==='none')continue;out.add(c);}return [...out].filter(n=>![...out].some(x=>x!==n&&n.contains(x)));};
-          async function openExternal(){let stage=0;for(let i=0;i<50&&active;i++){if(ready())return true;const x=exact('外部画像を参照'),u=exact('アップロード');if(stage<2&&x.length===1){x[0].click();stage=2;}else if(stage===0&&x.length===0&&u.length===1){u[0].click();stage=1;}await sleep(200);}return ready();}
-          let attempted=false;
-          const start=btn('一括参照開始',async()=>{if(busy||attempted||!urls.length)return;busy=true;start.disabled=true;let n=0;try{if(!await openExternal()){m.textContent='外部画像を参照を手動で開いてから再試行してください。';return;}if(!confirm('登録候補が空であることを確認してください。'+urls.length+'枚を参照しますか？'))return;attempted=true;for(const u of urls){if(!active)break;const e=f(),c=b();if(!ready()||e.disabled||c.disabled||e.value!=='')throw Error('入力欄が空でないか操作できません。');e.value=u;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));c.click();n++;m.textContent=n+'/'+urls.length+'件 参照操作済み';await sleep(1500);if(!f()||f().value!=='')throw Error('入力欄がクリアされませんでした。');}m.textContent='参照操作完了。候補を確認してアップロードしてください。';}catch(e){m.textContent='停止：'+n+'件操作済み。'+e.message+' 候補を確認してください。';}finally{busy=false;start.disabled=attempted;}});start.hidden=!urls.length;start.style.background='#a64970';start.style.color='#fff';start.style.borderColor='#a64970';
-          const back=btn('Googleドライブ版に戻る',()=>{if(busy)return;if(!confirm('アップロードが完了しましたか？ ツールへ戻ります。'))return;try{sessionStorage.removeItem(flag)}catch{}if(window.DriveTabReturn&&typeof window.DriveTabReturn.showDrive==='function'){active=false;observer.disconnect();p.remove();window.DriveTabReturn.showDrive();}else{location.assign(returnUrl);}});
-          btn('閉じる',()=>{if(busy)return;active=false;observer.disconnect();p.remove();});
-          document.body.append(p);const observer=new MutationObserver(()=>{if(active&&document.body&&!p.isConnected)document.body.append(p);});observer.observe(document.documentElement,{childList:true,subtree:true});
-          if(urls.length){busy=true;start.disabled=true;openExternal().then(ok=>{if(active)m.textContent=ok?urls.length+'枚受信。一括参照開始を押してください。':'外部画像を参照を手動で開いてください。';}).finally(()=>{busy=false;start.disabled=false;});}
-          })();
-          JS
+          cp drive-register.js app/src/main/assets/drive-register.js
       - name: Build APK
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
           gradle --no-daemon :app:assembleRelease
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
-          cp app/build/outputs/apk/release/app-release.apk drive-android-v0.1.5.apk
+          cp app/build/outputs/apk/release/app-release.apk drive-android-v0.1.7.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: drive-android-v0.1.5
-          path: drive-android-v0.1.5.apk
+          name: drive-android-v0.1.7
+          path: drive-android-v0.1.7.apk
+          if-no-files-found: error
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/drive-signing.p12"

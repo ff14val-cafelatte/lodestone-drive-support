@@ -1,0 +1,49 @@
+name: Sign Drive Tool Update
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Tool version (e.g. 0.1.8)'
+        required: true
+        default: '0.1.8'
+      version_code:
+        description: 'Unique increasing number (e.g. 9)'
+        required: true
+        default: '9'
+permissions:
+  contents: read
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Check syntax and compile signer
+        run: |
+          node --check drive-register.js
+          mkdir -p "$RUNNER_TEMP/drive-signer" release
+          "$JAVA_HOME_17_X64/bin/javac" -d "$RUNNER_TEMP/drive-signer" ToolUpdateFormat.java SignToolUpdate.java
+      - name: Sign reviewed JS (public artifact only)
+        env:
+          DRIVE_ANDROID_SIGNING: ${{ secrets.DRIVE_ANDROID_SIGNING }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import os, json, subprocess
+          env = dict(os.environ)
+          secret = json.loads(env.pop('DRIVE_ANDROID_SIGNING'))
+          env['KEYSTORE_BASE64'] = secret['keystore']
+          env['KEYSTORE_PASSWORD'] = secret['password']
+          print('::add-mask::' + secret['password'], flush=True)
+          subprocess.run([os.path.join(env['JAVA_HOME_17_X64'], 'bin/java'), '-cp', os.path.join(env['RUNNER_TEMP'], 'drive-signer'), 'SignToolUpdate', env['VERSION_CODE'], env['VERSION_NAME'], 'drive-register.js', 'release/android-tool-update.txt'], env=env, check=True)
+          PYTHON
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: drive-tool-signed-update
+          path: release/android-tool-update.txt
+          if-no-files-found: error
